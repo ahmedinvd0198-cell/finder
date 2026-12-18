@@ -12,24 +12,14 @@ module.exports = async function handler(req,res){
   const {query,city,country,limit=20}=req.body||{};
   if(!query||!country) return res.status(400).json({error:"Business niche and country are required"});
   const searchString=[query,city,country].filter(Boolean).join(" ");
-  const response=await fetch("https://api.apify.com/v2/acts/k-data-lab~google-maps-scraper/run-sync-get-dataset-items?token="+encodeURIComponent(token)+"&clean=true&format=json",{
+  const response=await fetch("https://api.apify.com/v2/acts/k-data-lab~google-maps-scraper/runs?token="+encodeURIComponent(token),{
    method:"POST",headers:{"Content-Type":"application/json"},
    body:JSON.stringify({searchStringsArray:[searchString],maxCrawledPlacesPerSearch:Math.min(Math.max(Number(limit)||20,1),100),language:"en"})
   });
-  const raw=await response.text();let data;try{data=JSON.parse(raw)}catch{throw new Error("Google Maps provider returned an unreadable response")};
-  if(!response.ok) throw new Error(data.error||data.message||"Google Maps search provider failed");
-  const results=(Array.isArray(data)?data:(data.items||data.results||[])).map(x=>({
-   google_place_id:x.placeId||x.place_id||x.cid||null,
-   business_name:x.title||x.name||x.businessName||"",
-   category:x.categoryName||x.category||x.primaryType||"",
-   address:x.address||x.street||"",
-   phone:x.phone||x.phoneUnformatted||x.phoneNumber||"",
-   website_url:x.website||x.websiteUrl||"",
-   google_maps_url:x.url||x.googleMapsUrl||"",
-   rating:x.totalScore||x.rating||null,
-   review_count:x.reviewsCount||x.reviews||null,
-   email:x.email||null
-  })).filter(x=>x.business_name);
-  return res.status(200).json({results});
+  const payload=await response.json();
+  if(!response.ok) throw new Error(payload.error?.message||payload.message||"Could not start Google Maps search");
+  const run=payload.data||payload;
+  if(!run.id) throw new Error("Search provider did not return a run ID");
+  return res.status(202).json({runId:run.id,status:run.status||"READY"});
  }catch(e){return res.status(500).json({error:e.message||"Search failed"})}
 };
