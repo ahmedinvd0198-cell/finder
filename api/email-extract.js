@@ -28,15 +28,14 @@ module.exports = async function handler(req,res){
    for(const m of html.matchAll(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)){const e=m[0].replace(/[.,;:)]+$/,"").toLowerCase();if(!/example\.|\.png$|\.jpg$|\.webp$/i.test(e))found.add(e)}
    for(const m of html.matchAll(/mailto:([^"'?\s>]+)/gi)){try{const e=decodeURIComponent(m[1]).toLowerCase();if(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))found.add(e)}catch{}}
   };
-  for(const page of pages){
-   if(found.size>=10)break;
+  await Promise.all(pages.map(async page=>{
    try{
-    const response=await fetch(page,{headers:{"User-Agent":"Mozilla/5.0 NOVYRA-EmailFinder/2.0","Accept":"text/html,application/xhtml+xml"},signal:AbortSignal.timeout(8000),redirect:"error"});
-    if(!response.ok)continue;
-    const type=response.headers.get("content-type")||"";if(!type.includes("text/html")&&!type.includes("application/xhtml+xml"))continue;
+    const response=await fetch(page,{headers:{"User-Agent":"Mozilla/5.0 NOVYRA-EmailFinder/2.0","Accept":"text/html,application/xhtml+xml"},signal:AbortSignal.timeout(7000),redirect:"error"});
+    if(!response.ok)return;
+    const type=response.headers.get("content-type")||"";if(!type.includes("text/html")&&!type.includes("application/xhtml+xml"))return;
     const html=(await response.text()).slice(0,900000);extract(html);checked.push(page);
    }catch{}
-  }
+  }));
   return res.status(200).json({emails:[...found].slice(0,20),pagesChecked:checked.length});
  }catch(e){return res.status(200).json({emails:[],warning:e.message||"Could not inspect this website"})}
 };
